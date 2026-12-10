@@ -1107,8 +1107,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .sim-cpi-inline-title{font-size:13px;font-weight:600;color:var(--text);line-height:1.2;}
 .sim-cpi-inline-desc{font-size:11px;color:var(--text-secondary);margin-top:1px;line-height:1.4;}
 .sim-cpi-inline-price{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text-secondary);flex-shrink:0;}
-.sim-addons-group .sim-addon+.sim-addon{border-top:1px solid var(--border);}
-.sim-addon:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
+.sim-addons-group > .sim-cpi-inline+.sim-cpi-inline{border-top:1px solid var(--border);}
+.sim-fields-group > .sim-field-h:last-child{border-bottom:none;}
+.sim-addon:focus-visible,.sim-addon-cpi:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
 
 /* Result card refinado · label sentence case, sin icono calculator */
 .sim-result-label-clean{font-size:11px;font-weight:600;color:rgba(255,255,255,.78);text-transform:none;letter-spacing:0;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;}
@@ -6032,7 +6033,12 @@ function pgSimulation(){
             <select class="sim-select-h" id="simPlazo">${plans.map(p=>`<option value="${p.p}" ${plazo===p.p?'selected':''}>${p.p} ${es?'meses':'months'}</option>`).join('')}</select>
           </div>
         </div>
-        <div class="sim-cpi-inline ${cpi?'is-on':''}" id="toggleCPI" role="switch" aria-checked="${cpi}">
+      </div>
+
+      <!-- SEGUROS Y ASISTENCIAS (opcionales, suman a la cuota) -->
+      <div class="sim-section-label">${icon('shield',12)} ${es?'SEGUROS Y ASISTENCIAS':'INSURANCE & ASSISTANCE'}</div>
+      <div class="sim-fields-group sim-addons-group">
+        <div class="sim-cpi-inline sim-addon-cpi ${cpi?'is-on':''}" id="toggleCPI" role="switch" aria-checked="${cpi}" tabindex="0">
           <div class="sim-cpi-switch"></div>
           <div class="sim-cpi-inline-body">
             <div class="sim-cpi-inline-title">${es?'Seguro CPI':'CPI Insurance'}</div>
@@ -6040,11 +6046,6 @@ function pgSimulation(){
           </div>
           <span class="sim-cpi-inline-price">+Q${cpiM.toFixed(2)}/${es?'mes':'mo'}</span>
         </div>
-      </div>
-
-      <!-- SEGUROS Y ASISTENCIAS (opcionales, suman a la cuota) -->
-      <div class="sim-section-label">${icon('shield',12)} ${es?'SEGUROS Y ASISTENCIAS':'INSURANCE & ASSISTANCE'}</div>
-      <div class="sim-fields-group sim-addons-group">
         ${SIM_ADDONS.map(x=>{const on=!!(state.simAddons||{})[x.id];return `<div class="sim-cpi-inline sim-addon ${on?'is-on':''}" data-addon="${x.id}" role="switch" aria-checked="${on}" tabindex="0">
           <div class="sim-cpi-switch"></div>
           <div class="sim-cpi-inline-body">
