@@ -5618,12 +5618,10 @@ function pgVisitSchedule(){
 //   skip: el cliente no paga la primera cuota que cae en diciembre; el calendario se extiende 1 mes
 //   diferido: meses adicionales antes de la primera cuota; el interés del periodo se suma a la cuota
 const SIM_PROMO_CATALOG=[
-  {id:'tasa4',  es:'Tasa preferencial −4 pts',          en:'Preferential rate −4 pts',          pts:4, skip:false, diferido:0, segs:['A']},
-  {id:'tasa2d1',es:'Tasa −2 pts + primer pago a +1 mes', en:'Rate −2 pts + 1st payment +1 month', pts:2, skip:false, diferido:1, segs:['A','B']},
-  {id:'skipdic',es:'Skip payment de diciembre',          en:'December skip payment',             pts:0, skip:true,  diferido:0, segs:['A','B']},
-  {id:'dif1',   es:'Primer pago a +1 mes',               en:'1st payment +1 month',              pts:0, skip:false, diferido:1, segs:['A','B','N']},
-  {id:'dif2',   es:'Primer pago a +2 meses',             en:'1st payment +2 months',             pts:0, skip:false, diferido:2, segs:['A','B']},
-  {id:'dif3',   es:'Primer pago a +3 meses',             en:'1st payment +3 months',             pts:0, skip:false, diferido:3, segs:['A']}
+  {id:'tasa4',  es:'Tasa preferencial −4 pts',  en:'Preferential rate −4 pts', pts:4, skip:false, diferido:0, segs:['A','B','N']},
+  {id:'skipdic',es:'Skip payment de diciembre', en:'December skip payment',    pts:0, skip:true,  diferido:0, segs:['A','B','N']},
+  {id:'dif1',   es:'Primer pago a +1 mes',      en:'1st payment +1 month',     pts:0, skip:false, diferido:1, segs:['A','B','N']},
+  {id:'dif3',   es:'Primer pago a +3 meses',    en:'1st payment +3 months',    pts:0, skip:false, diferido:3, segs:['A','B','N']}
 ];
 // Tipo de cliente para promociones: N = nuevo en crédito, A / B = recurrente por clasificación, X = sin promociones.
 function _simClientSeg(){
@@ -6065,7 +6063,7 @@ function pgSimulation(){
         if(pr.tasa) fx.push(`${es?'Tasa':'Rate'} ${sel.t}% → ${rateEff}%`);
         if(pr.diferido>0) fx.push(`${es?'1ra cuota':'1st payment'} ${firstPayDate}`);
         if(pr.skip&&pc.skipDate) fx.push(`${es?'Sin pago en':'No payment in'} ${_simMonthLabel(pc.skipDate,es)}`);
-        return `<div class="sim-section-label">${icon('tag',12)} ${es?'PROMOCIONES DE CRÉDITO':'CREDIT PROMOTIONS'}<span class="sim-promo-seg">${_simClientSegLabel(seg,es)}</span></div>
+        return `<div class="sim-section-label">${icon('tag',12)} ${es?'PROMOCIONES DE CRÉDITO':'CREDIT PROMOTIONS'}</div>
       <div class="sim-fields-group sim-promos-group">
         <div class="sim-promo-pick">
           <label class="sim-promo-pick-label" for="simPromo">${opts.length?(es?`Promoción (${opts.length} disponibles)`:`Promotion (${opts.length} available)`):(es?'Este cliente no tiene promociones disponibles':'No promotions available for this customer')}</label>
