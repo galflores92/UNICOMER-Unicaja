@@ -1108,6 +1108,16 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .sim-cpi-inline-desc{font-size:11px;color:var(--text-secondary);margin-top:1px;line-height:1.4;}
 .sim-cpi-inline-price{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text-secondary);flex-shrink:0;}
 .sim-addons-group > .sim-cpi-inline+.sim-cpi-inline{border-top:1px solid var(--border);}
+.sim-promos-group > *+*{border-top:1px solid var(--border);}
+.sim-promo:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
+.sim-promo-chip{color:var(--success);}
+.sim-promo-count{margin-left:auto;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--success);background:#EAF3DE;border-radius:10px;padding:2px 8px;}
+.sim-promo-defer{padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:62px;box-sizing:border-box;}
+.sim-promo-defer .sim-cpi-inline-body{flex:1 1 200px;}
+.sim-seg{display:inline-flex;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:2px;gap:2px;flex-shrink:0;}
+.sim-seg-btn{border:0;background:transparent;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text-secondary);padding:6px 10px;border-radius:6px;cursor:pointer;min-width:40px;min-height:32px;}
+.sim-seg-btn.is-on{background:var(--white);color:var(--success);box-shadow:0 1px 2px rgba(0,0,0,.12);}
+.sim-seg-btn:focus-visible{outline:2px solid var(--primary);outline-offset:1px;}
 .sim-fields-group > .sim-field-h:last-child{border-bottom:none;}
 .sim-addon:focus-visible,.sim-addon-cpi:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
 
@@ -2442,7 +2452,7 @@ let state = {
   salesDeliveryTransport:null,
   simPlanExpanded:false,
   simPlanExpandedCash:false,
-  simPlazo:undefined,simPrima:undefined,simCPI:true,simAddons:{},simCartTotal:9360,
+  simPlazo:undefined,simPrima:undefined,simCPI:true,simAddons:{},simPromos:{},simCartTotal:9360,
   limitUpgraded:false,
   amlAnswers:{},feicStep:0,feicData:{nit:'',profesion:'',birthCountry:'guatemala',birthDept:'',birthMuni:'',pep:'',pepFam:'',pepAsoc:'',cpe:'',egresos:'',fundsOrigin:''},
   uploads:{address:[],income:[],idFront:false,idBack:false},
@@ -5605,6 +5615,28 @@ function pgVisitSchedule(){
 // ═══════════════════════════════════════════════════════════════════════
 
 // Genera la lista plana de "items entregables" (productos + regalías)
+// Promociones de crédito de la simulación (valores de ejemplo, parámetro país).
+//   tasa: puntos que se restan a la tasa anual del plan
+//   skip: el cliente no paga la primera cuota que cae en diciembre; el calendario se extiende 1 mes
+//   diferido: 0-3 meses adicionales antes de la primera cuota; el interés del periodo se suma a la cuota
+const SIM_PROMO_RATE_PTS=4, SIM_PROMO_DEFER_MAX=3;
+function _simPromos(){return Object.assign({tasa:false,skip:false,diferido:0},state.simPromos||{});}
+function _simPromoCount(pr){pr=pr||_simPromos();return (pr.tasa?1:0)+(pr.skip?1:0)+(pr.diferido>0?1:0);}
+// Cuota con promociones: valor presente de n pagos mensuales; sin promociones equivale a la fórmula francesa.
+function _simPromoCalc(fin, baseRate, n, grace){
+  const pr=_simPromos();
+  const rate=Math.max(0, baseRate-(pr.tasa?SIM_PROMO_RATE_PTS:0));
+  const mr=rate/100/12, d=pr.diferido||0;
+  const first=new Date(); first.setDate(Math.min(first.getDate(),28)); first.setMonth(first.getMonth()+1+(grace||0)+d);
+  const dt=new Date(first); let idx=1+d, k=0, sum=0, skipDate=null;
+  while(k<n){
+    if(pr.skip && !skipDate && dt.getMonth()===11){ skipDate=new Date(dt); }
+    else { sum+= mr>0?Math.pow(1+mr,-idx):1; k++; }
+    idx++; dt.setMonth(dt.getMonth()+1);
+  }
+  return {rate, cuota:fin>0?fin/sum:0, diferido:d, skipDate, firstDate:first, promos:pr};
+}
+function _simMonthLabel(d,es){return d?d.toLocaleDateString(es?'es':'en',{month:'short',year:'numeric'}).replace('.',''):'';}
 // Seguros y asistencias opcionales de la simulación (montos mensuales de ejemplo, parámetro país).
 const SIM_ADDONS=[
   {id:'vida', es:'Seguro de vida', en:'Life insurance', dEs:'Cancela el saldo del crédito por fallecimiento', dEn:'Pays off the loan balance in case of death', m:12.50},
@@ -5960,8 +5992,9 @@ function pgSimulation(){
       : vpLimit(cmm,commPlan.rate,commPlan.maxPlazo);
     const maxC=cmm;
     const sel=plans.find(x=>x.p===plazo)||plans[1]||plans[0];
-    const mr=sel.t/100/12,n=parseInt(sel.p);
-    const cuota=mr>0?(fin*mr*Math.pow(1+mr,n))/(Math.pow(1+mr,n)-1):fin/n;
+    const n=parseInt(sel.p);
+    const pc=_simPromoCalc(fin, sel.t, n, sel.g||0), pr=pc.promos, promoN=_simPromoCount(pr);
+    const cuota=pc.cuota, rateEff=pc.rate;
     const addOn=_simAddonsOn(),addM=_simAddonsMonthly();
     const cuotaT=(cpi?cuota+cpiM:cuota)+addM,total=cuotaT*n+prima;
     const simTitle=isMotoFlow
@@ -5975,11 +6008,7 @@ function pgSimulation(){
     // Cuando hay mgrAuth / limitUpgraded / pre-eval canIncrease, el status banner cubre la info y el card vuelve a azul limpio.
     const exceeds = _numericExceeds && !_resolvedByAuth;
     const grace = sel.g || 0;
-    const firstPayDate = (()=>{
-      const d=new Date(); d.setMonth(d.getMonth()+1+grace);
-      const iso=d.toISOString().slice(0,10);
-      return _srchFormatDOB(iso);
-    })();
+    const firstPayDate = _srchFormatDOB(pc.firstDate.toISOString().slice(0,10));
     const subtitle = isMotoFlow
       ? (es?'Configurá el financiamiento de la moto.':'Set the motorcycle financing.')
       : (es?'Configurá el financiamiento del producto.':'Set the merchandise financing.');
@@ -6013,6 +6042,36 @@ function pgSimulation(){
 
       <!-- PLAN CARD -->
       ${_simPlanCard(activePlanSet, selPlanId, !!state.simPlanExpanded, planSelectId, state.lang)}
+
+      <!-- PROMOCIONES DE CRÉDITO (se eligen antes de simular) -->
+      <div class="sim-section-label">${icon('tag',12)} ${es?'PROMOCIONES DE CRÉDITO':'CREDIT PROMOTIONS'}${promoN?`<span class="sim-promo-count">${promoN} ${es?(promoN===1?'aplicada':'aplicadas'):'applied'}</span>`:''}</div>
+      <div class="sim-fields-group sim-promos-group">
+        <div class="sim-cpi-inline sim-promo ${pr.tasa?'is-on':''}" data-promo="tasa" role="switch" aria-checked="${pr.tasa}" tabindex="0">
+          <div class="sim-cpi-switch"></div>
+          <div class="sim-cpi-inline-body">
+            <div class="sim-cpi-inline-title">${es?'Tasa preferencial':'Preferential rate'}</div>
+            <div class="sim-cpi-inline-desc">${es?'Baja la tasa anual del plan':'Lowers the plan’s annual rate'} · ${sel.t}% → ${Math.max(0,sel.t-SIM_PROMO_RATE_PTS)}%</div>
+          </div>
+          <span class="sim-cpi-inline-price sim-promo-chip">−${SIM_PROMO_RATE_PTS} pts</span>
+        </div>
+        <div class="sim-cpi-inline sim-promo ${pr.skip?'is-on':''}" data-promo="skip" role="switch" aria-checked="${pr.skip}" tabindex="0">
+          <div class="sim-cpi-switch"></div>
+          <div class="sim-cpi-inline-body">
+            <div class="sim-cpi-inline-title">Skip payment</div>
+            <div class="sim-cpi-inline-desc">${es?'El cliente no paga la cuota de diciembre; el plazo se corre 1 mes':'The customer skips the December payment; the schedule moves 1 month'}${pr.skip&&pc.skipDate?` · ${es?'sin pago en':'no payment in'} ${_simMonthLabel(pc.skipDate,es)}`:''}</div>
+          </div>
+          <span class="sim-cpi-inline-price sim-promo-chip">${es?'1 cuota':'1 payment'}</span>
+        </div>
+        <div class="sim-promo-defer">
+          <div class="sim-cpi-inline-body">
+            <div class="sim-cpi-inline-title">${es?'Primer pago diferido':'Deferred first payment'}</div>
+            <div class="sim-cpi-inline-desc">${es?'La 1ra cuota se cobra 1, 2 o 3 meses después; el interés del periodo se suma a la cuota':'1st payment 1, 2 or 3 months later; interest for the period is added to the payment'}</div>
+          </div>
+          <div class="sim-seg" role="radiogroup" aria-label="${es?'Meses de diferimiento':'Deferral months'}">
+            ${Array.from({length:SIM_PROMO_DEFER_MAX+1},(_,i)=>`<button type="button" class="sim-seg-btn ${pr.diferido===i?'is-on':''}" data-defer="${i}" role="radio" aria-checked="${pr.diferido===i}">${i===0?(es?'No':'No'):'+'+i+'m'}</button>`).join('')}
+          </div>
+        </div>
+      </div>
 
       <!-- Fields agrupados horizontales -->
       <div class="sim-fields-group">
@@ -6064,7 +6123,7 @@ function pgSimulation(){
         ${exceeds?`<span class="sim-result-chip-warn">${icon('alertTriangle',11,'#fff')} ${es?'EXCEDE CMM':'EXCEEDS MMI'}</span>`:''}
       </div>
       <div class="sim-result-amount">Q${cuotaT.toFixed(2)}</div>
-      <div class="sim-result-meta">${es?'Por':'For'} ${sel.p} ${es?'meses':'months'} · ${es?'1ra cuota':'1st payment'} ${firstPayDate}${grace>0?(es?' · gracia '+grace+'m':' · grace '+grace+'m'):''}${cpi?(es?' · inc. CPI':' · incl. CPI'):''}${addOn.length?(es?' · inc. '+addOn.length+(addOn.length===1?' adicional':' adicionales'):' · incl. '+addOn.length+' add-on'+(addOn.length===1?'':'s')):''}</div>
+      <div class="sim-result-meta">${es?'Por':'For'} ${sel.p} ${es?'meses':'months'} · ${es?'1ra cuota':'1st payment'} ${firstPayDate}${grace>0?(es?' · gracia '+grace+'m':' · grace '+grace+'m'):''}${pr.diferido>0?(es?' · diferido +'+pr.diferido+'m':' · deferred +'+pr.diferido+'m'):''}${pr.skip&&pc.skipDate?(es?' · sin pago en '+_simMonthLabel(pc.skipDate,es):' · no payment in '+_simMonthLabel(pc.skipDate,es)):''}${pr.tasa?(es?' · tasa '+rateEff+'%':' · rate '+rateEff+'%'):''}${cpi?(es?' · inc. CPI':' · incl. CPI'):''}${addOn.length?(es?' · inc. '+addOn.length+(addOn.length===1?' adicional':' adicionales'):' · incl. '+addOn.length+' add-on'+(addOn.length===1?'':'s')):''}</div>
       <div class="sim-result-divider"></div>
       <div class="sim-result-rows">
         <div class="sim-result-row"><span>${es?'Monto financiado':'Financed amount'}</span><strong>Q${fin.toLocaleString('en',{minimumFractionDigits:2})}</strong></div>
@@ -6105,7 +6164,10 @@ function pgSimulation(){
     </div>
     ${state.simDetailOpen?`<div class="sim-detail-body"><table class="sim-table" style="margin:0;border-radius:0;"><tbody>
       <tr><td>${es?'Plazo':'Term'}</td><td style="text-align:right" class="mono">${sel.p} ${es?'meses':'months'}</td></tr>
-      <tr><td>${es?'Tasa Anual':'Annual Rate'}</td><td style="text-align:right" class="mono">${sel.t.toFixed(1)}%</td></tr>
+      <tr><td>${es?'Tasa Anual':'Annual Rate'}</td><td style="text-align:right" class="mono">${pr.tasa?`<span style="text-decoration:line-through;color:var(--text-dim);font-weight:400;">${sel.t.toFixed(1)}%</span> `:''}${rateEff.toFixed(1)}%</td></tr>
+      ${pr.tasa?`<tr><td>${es?'Promoción: tasa preferencial':'Promotion: preferential rate'}</td><td style="text-align:right" class="mono">−${SIM_PROMO_RATE_PTS} pts</td></tr>`:''}
+      ${pr.skip&&pc.skipDate?`<tr><td>${es?'Promoción: skip payment':'Promotion: skip payment'}</td><td style="text-align:right" class="mono">${es?'Sin pago':'No payment'} ${_simMonthLabel(pc.skipDate,es)}</td></tr>`:''}
+      ${pr.diferido>0?`<tr><td>${es?'Promoción: primer pago diferido':'Promotion: deferred first payment'}</td><td style="text-align:right" class="mono">+${pr.diferido} ${es?(pr.diferido===1?'mes':'meses'):(pr.diferido===1?'month':'months')}</td></tr>`:''}
       <tr><td>${es?'Período de Gracia':'Grace Period'}</td><td style="text-align:right" class="mono">${sel.g>0?sel.g+(es?' meses':' months'):(es?'Sin gracia':'No grace')}</td></tr>
       <tr><td>${es?'Prima':'Down payment'}</td><td style="text-align:right" class="mono">Q${prima.toFixed(2)}</td></tr>
       <tr><td>${es?'Cuota Base':'Base Payment'}</td><td style="text-align:right" class="mono">Q${cuota.toFixed(2)}</td></tr>
@@ -7658,6 +7720,12 @@ function pgSolicitudDetail(){
     r.push({lbl:es?'Gracia':'Grace', val:(ct.gracia>0?ct.gracia+' '+(es?'mes':'mo'):(es?'Sin gracia':'None'))});
     if(cpiMo) r.push({lbl:es?'CPI mensual':'Monthly CPI', val:moneyQ(cpiMo)});
     (ct.adicionales||[]).forEach(x=>r.push({lbl:es?x.es:x.en, val:moneyQ(x.m)}));
+    const pm=ct.promociones;
+    if(pm){
+      if(pm.tasaPts) r.push({lbl:es?'Promo · tasa preferencial':'Promo · preferential rate', val:'−'+pm.tasaPts+' pts ('+pm.tasaPlan+'% → '+tasa+'%)'});
+      if(pm.skipPayment) r.push({lbl:es?'Promo · skip payment':'Promo · skip payment', val:(es?'Sin pago ':'No payment ')+_simMonthLabel(new Date(pm.skipPayment+'-15'),es)});
+      if(pm.diferidoMeses) r.push({lbl:es?'Promo · primer pago diferido':'Promo · deferred 1st payment', val:'+'+pm.diferidoMeses+' '+(es?(pm.diferidoMeses===1?'mes':'meses'):(pm.diferidoMeses===1?'month':'months'))});
+    }
     if(prima) r.push({lbl:es?'Prima':'Down payment', val:moneyQ(prima)});
     return r;
   };
@@ -12015,7 +12083,7 @@ function goHome(){
   _upliftModalOpen:false,    // Modal A/B del teaser de uplift en simulación
   simPlanExpanded:false,
   simPlanExpandedCash:false,
-    simPlazo:undefined,simPrima:undefined,simCPI:true,simAddons:{},simCartTotal:9360,limitUpgraded:false,
+    simPlazo:undefined,simPrima:undefined,simCPI:true,simAddons:{},simPromos:{},simCartTotal:9360,limitUpgraded:false,
     amlAnswers:{},feicStep:0,feicData:{nit:'',profesion:'',birthCountry:'guatemala',birthDept:'',birthMuni:'',pep:'',pepFam:'',pepAsoc:'',cpe:'',egresos:'',fundsOrigin:''},
     uploads:{address:[],income:[],idFront:false,idBack:false},
     solicitudes:sols,sales:salesData,viewingSolicitud:null,
@@ -12140,9 +12208,17 @@ function persistSolicitud({status,billingStatus}){
       ctCpi=state.simCPI?27.30:0;
       ctAdd=_simAddonsMonthly();ctAddList=_simAddonsOn().map(x=>({id:x.id,es:x.es,en:x.en,m:x.m}));
     }
-    const mr=ctRate/100/12;
-    const ctCuota=mr>0?(ctFinanciado*mr*Math.pow(1+mr,ctPlazo))/(Math.pow(1+mr,ctPlazo)-1):ctFinanciado/ctPlazo;
-    sol.creditTerms={montoFinanciar:ctFinanciado,plazo:ctPlazo,tasa:ctRate,gracia:ctGracia,cuota:Math.round(ctCuota*100)/100,cpi:ctCpi,adicionales:ctAddList,adicionalesMes:ctAdd,cuotaTotal:Math.round((ctCuota+ctCpi+ctAdd)*100)/100};
+    let ctCuota, ctPromos=null;
+    if(isCash){
+      const mr=ctRate/100/12;
+      ctCuota=mr>0?(ctFinanciado*mr*Math.pow(1+mr,ctPlazo))/(Math.pow(1+mr,ctPlazo)-1):ctFinanciado/ctPlazo;
+    } else {
+      const pcT=_simPromoCalc(ctFinanciado, ctRate, ctPlazo, ctGracia);
+      ctCuota=pcT.cuota;
+      if(_simPromoCount(pcT.promos)){ctPromos={tasaPlan:ctRate,tasaPts:pcT.promos.tasa?SIM_PROMO_RATE_PTS:0,skipPayment:pcT.skipDate?pcT.skipDate.toISOString().slice(0,7):null,diferidoMeses:pcT.diferido};}
+      ctRate=pcT.rate;
+    }
+    sol.creditTerms={montoFinanciar:ctFinanciado,plazo:ctPlazo,tasa:ctRate,promociones:ctPromos,gracia:ctGracia,cuota:Math.round(ctCuota*100)/100,cpi:ctCpi,adicionales:ctAddList,adicionalesMes:ctAdd,cuotaTotal:Math.round((ctCuota+ctCpi+ctAdd)*100)/100};
   }
   state.solicitudes.unshift(sol);
   state.viewingSolicitud=sol;
@@ -14347,6 +14423,13 @@ function bind(){
   const sl=$('simPlazo');if(sl)sl.onchange=e=>{state.simPlazo=e.target.value;render();};
   const sm=$('simPrima');if(sm){sm.oninput=e=>{const raw=e.target.value.replace(/[^0-9.]/g,'');state.simPrima=parseFloat(raw)||0;};sm.onblur=()=>render();};
   const tc=$('toggleCPI');if(tc)tc.onclick=()=>{state.simCPI=!state.simCPI;render();};
+  document.querySelectorAll('.sim-promo[data-promo]').forEach(el=>{
+    const tog=()=>{const k=el.dataset.promo;state.simPromos=_simPromos();state.simPromos[k]=!state.simPromos[k];render();};
+    el.onclick=tog;el.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tog();}};
+  });
+  document.querySelectorAll('.sim-seg-btn[data-defer]').forEach(el=>{
+    el.onclick=()=>{state.simPromos=_simPromos();state.simPromos.diferido=parseInt(el.dataset.defer)||0;render();};
+  });
   document.querySelectorAll('.sim-addon[data-addon]').forEach(el=>{
     const tog=()=>{const id=el.dataset.addon;state.simAddons=Object.assign({},state.simAddons||{});state.simAddons[id]=!state.simAddons[id];render();};
     el.onclick=tog;el.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();tog();}};
