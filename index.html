@@ -1108,7 +1108,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .sim-cpi-inline-desc{font-size:11px;color:var(--text-secondary);margin-top:1px;line-height:1.4;}
 .sim-cpi-inline-price{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text-secondary);flex-shrink:0;}
 .sim-addons-group > .sim-cpi-inline+.sim-cpi-inline{border-top:1px solid var(--border);}
-.sim-pc-opt{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:58px;box-sizing:border-box;transition:background .12s;}
+.sim-pc-opt{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:48px;box-sizing:border-box;transition:background .12s;}
 .sim-pc-opt+.sim-pc-opt{border-top:1px solid var(--border);}
 .sim-pc-opt:hover{background:var(--surface-alt);}
 .sim-pc-opt.is-on{background:#EEF6FF;box-shadow:inset 3px 0 0 var(--primary);}
@@ -6033,7 +6033,6 @@ function pgSimulation(){
     const cuota=pc.cuota, rateEff=pc.rate;
     const addOn=_simAddonsOn(),addM=_simAddonsMonthly();
     const cuotaT=(cpi?cuota+cpiM:cuota)+addM,total=cuotaT*(n-(pc.free||0))+prima;
-    const optCuota={};planSetUI.forEach(o=>{const c=_simPromoCalc(fin, _basePlan.rate, n, sel.g||0, o.promoObj||_simPromoObj(null));optCuota[o.id]=c.cuota+(cpi?cpiM:0)+addM;});
     const simTitle=isMotoFlow
       ?`${state.lang==='es'?'Cotización — Crédito Moto':'Quote — Motorcycle Credit'}`
       :`${state.lang==='es'?'Cotización — Crédito Mercadería':'Quote — Merchandise Credit'}`;
@@ -6080,14 +6079,12 @@ function pgSimulation(){
       <!-- PLAN CARD -->
       <div class="sim-section-label">${icon('tag',12)} ${es?'PLAN DE FINANCIAMIENTO':'FINANCING PLAN'}</div>
       <div class="sim-fields-group sim-pc" role="radiogroup" aria-label="${es?'Plan de financiamiento':'Financing plan'}">
-        ${planSetUI.map(o=>{const on=o.id===selPlanId;const desc=o.promo?(es?o.descEs:o.descEn):`${o.rate}% ${es?'anual':'annual'} · ${es?'Prima':'Down'} ${o.minPrimaPct}% · ${es?'Hasta':'Up to'} ${o.maxPlazo}m`;
+        ${planSetUI.map(o=>{const on=o.id===selPlanId;
           return `<div class="sim-pc-opt ${on?'is-on':''}" data-pc-key="${planSelectId}" data-pc-id="${o.id}" role="radio" aria-checked="${on}" tabindex="0">
           <div class="sim-pc-radio"><div class="sim-pc-dot"></div></div>
           <div class="sim-pc-body">
-            <div class="sim-pc-title">${o.promo?o.name:(es?'Plan estándar':'Standard plan')}${o.promo?`<span class="sim-plan-badge sim-plan-badge-promo">Promo</span>`:''}</div>
-            <div class="sim-pc-desc">${desc}</div>
+            <div class="sim-pc-title">${o.promo?o.name:(es?'Plan estándar':'Standard plan')}</div>
           </div>
-          <div class="sim-pc-amt"><strong>Q${optCuota[o.id].toFixed(2)}</strong><span>${o.promoObj&&o.promoObj.free?(es?'1 cuota gratis':'1 free'):(es?'/mes':'/mo')}</span></div>
         </div>`;}).join('')}
       </div>
 
