@@ -5634,10 +5634,10 @@ function pgVisitSchedule(){
 //   skip: el cliente no paga la primera cuota que cae en diciembre; el calendario se extiende 1 mes
 //   diferido: meses adicionales antes de la primera cuota; el interés del periodo se suma a la cuota
 const SIM_PROMO_CATALOG=[
-  {id:'cuota1', es:'Cuota gratis',        en:'Free installment',  dEs:'La última cuota la cubre la promoción', dEn:'The last installment is covered by the promotion', pts:0, skip:false, diferido:0, free:1, segs:['A','B','N']},
-  {id:'gracia1',es:'Gracia de 1 mes',     en:'1-month grace',     dEs:'La 1ra cuota se paga 1 mes después',    dEn:'1st installment is paid 1 month later',            pts:0, skip:false, diferido:1, free:0, segs:['A','B','N']},
-  {id:'gracia2',es:'Gracia de 2 meses',   en:'2-month grace',     dEs:'La 1ra cuota se paga 2 meses después',  dEn:'1st installment is paid 2 months later',           pts:0, skip:false, diferido:2, free:0, segs:['A','B','N']},
-  {id:'tasa4',  es:'Mejora de tasa',      en:'Better rate',       dEs:'Tasa anual 4 puntos menor',             dEn:'Annual rate 4 points lower',                       pts:4, skip:false, diferido:0, free:0, segs:['A','B','N']}
+  {id:'cuota1', es:'Cuota de Regalo',  en:'Gift Installment', dEs:'Tu última cuota va por nuestra cuenta', dEn:'Your last installment is on us',      pts:0, skip:false, diferido:0, free:1, segs:['A','B','N']},
+  {id:'gracia1',es:'Estrena Hoy 30',   en:'Enjoy Now 30',     dEs:'Empieza a pagar 1 mes después',          dEn:'Start paying 1 month later',          pts:0, skip:false, diferido:1, free:0, segs:['A','B','N']},
+  {id:'gracia2',es:'Estrena Hoy 60',   en:'Enjoy Now 60',     dEs:'Empieza a pagar 2 meses después',        dEn:'Start paying 2 months later',         pts:0, skip:false, diferido:2, free:0, segs:['A','B','N']},
+  {id:'tasa4',  es:'Tasa Preferente',  en:'Preferred Rate',   dEs:'4 puntos menos de tasa anual',           dEn:'4 points off the annual rate',        pts:4, skip:false, diferido:0, free:0, segs:['A','B','N']}
 ];
 // Tipo de cliente para promociones: N = nuevo en crédito, A / B = recurrente por clasificación, X = sin promociones.
 function _simClientSeg(){
@@ -6083,7 +6083,8 @@ function pgSimulation(){
           return `<div class="sim-pc-opt ${on?'is-on':''}" data-pc-key="${planSelectId}" data-pc-id="${o.id}" role="radio" aria-checked="${on}" tabindex="0">
           <div class="sim-pc-radio"><div class="sim-pc-dot"></div></div>
           <div class="sim-pc-body">
-            <div class="sim-pc-title">${o.promo?o.name:(es?'Plan estándar':'Standard plan')}</div>
+            <div class="sim-pc-title">${o.promo?o.name:(es?'Crédito Clásico':'Classic Credit')}</div>
+            <div class="sim-pc-desc">${o.promo?(es?o.descEs:o.descEn):(es?'Las condiciones regulares de tu plan':'Your plan’s regular conditions')}</div>
           </div>
         </div>`;}).join('')}
       </div>
